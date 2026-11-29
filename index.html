@@ -207,6 +207,27 @@
   .modal-card { background: var(--card); border-radius: 16px; padding: 26px; width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(0, 0, 0, .25); }
   .modal-card h2 { font-size: 20px; }
 
+  /* 관리자 메뉴 */
+  .toolbar .link { font-size: 14px; }
+  .admin-section { margin-top: 26px; }
+  .admin-section.first { margin-top: 18px; }
+  .admin-section h3 { margin: 0 0 4px; font-size: 18px; }
+  .admin-section .hint { margin: 0; }
+  .admin-section .note { font-size: 13.5px; color: var(--faint); margin: 8px 2px 0; }
+  .board-add { display: flex; gap: 8px; margin: 14px 0 0; }
+  .board-add input { flex: 1; min-width: 0; }
+  .board-add + .error:not(:empty) { margin: 10px 0 0; }
+  .board-list { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .board-row { display: flex; align-items: center; gap: 12px; padding: 11px 14px 11px 16px; border-top: 1px solid var(--line); }
+  .board-row:first-child { border-top: 0; }
+  .board-row .name { font-weight: 600; flex: 1; min-width: 0; }
+  .board-row .n { font-size: 13.5px; color: var(--faint); white-space: nowrap; }
+  .board-empty { padding: 22px 16px; color: var(--sub); text-align: center; font-size: 15px; }
+  .warn-box { background: var(--danger-soft); color: var(--ink); border-radius: 10px; padding: 12px 14px; margin: 0 0 16px; font-size: 15px; }
+  .warn-box b { color: var(--danger); }
+  .btn.danger-fill { background: var(--danger); color: #fff; }
+  .btn.danger-fill:hover:not(:disabled) { filter: brightness(.94); }
+
   @media (max-width: 600px) {
     main { padding: 16px 12px 60px; }
     .card { padding: 18px; }
@@ -216,7 +237,9 @@
     .hero .btn { width: 100%; }
     .kids { margin-left: 10px; padding-left: 10px; }
     .top-in { padding: 10px 14px; }
+    .who .admin-pill { display: none; }   /* 좁은 화면에서는 [관리자 메뉴] 버튼만으로 관리자임을 알 수 있게 */
   }
+  .brand, .admin-pill { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -424,6 +447,7 @@ function renderWho() {
   if (state.admin) {
     box.replaceChildren(
       h('span', { class: 'admin-pill' }, icon('shield', 'lock'), '관리자 ' + state.admin.id),
+      h('a', { class: 'btn ghost small', href: '#/admin' }, '관리자 메뉴'),
       h('button', { class: 'btn ghost small', onclick: logout }, '로그아웃'));
   } else {
     box.replaceChildren(h('button', { class: 'btn ghost small', onclick: openAdminLogin }, '관리자 로그인'));
@@ -484,7 +508,7 @@ function openAdminLogin() {
 
 
 // =================================================================
-// 화면 고르기:  #/  목록   #/write  글쓰기   #/post/번호  글 보기
+// 화면 고르기:  #/  목록   #/write  글쓰기   #/post/번호  글 보기   #/admin  관리자 메뉴
 // =================================================================
 let renderSeq = 0;   // 늦게 도착한 응답이 이미 바뀐 화면을 덮어쓰지 않게 하는 번호
 
@@ -492,6 +516,7 @@ function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   renderWho();
   if (parts[0] === 'write') return viewWrite();
+  if (parts[0] === 'admin') return viewAdmin();
   if (parts[0] === 'post' && /^\d+$/.test(parts[1] || '')) return viewPost(Number(parts[1]));
   return viewList();
 }
@@ -527,8 +552,16 @@ async function viewList() {
   confirmAdmin(out.admin);
   state.listPage = out.page;
 
-  // 프로그램별로 골라 보기 (글이 두 프로그램 이상에서 왔을 때만)
-  if (out.apps.length > 1 || state.listApp) {
+  // 고르고 있던 게시판이 관리자 메뉴에서 지워졌으면 '모든 프로그램'으로 돌아갑니다
+  if (state.listApp && out.apps.indexOf(state.listApp) < 0) {
+    state.listApp = '';
+    state.listPage = 1;
+    viewList();
+    return;
+  }
+
+  // 프로그램별로 골라 보기 (관리자 메뉴에서 추가한 게시판이 있을 때)
+  if (out.apps.length) {
     const select = h('select', {
       'aria-label': '프로그램으로 골라 보기',
       onchange: (e) => { state.listApp = e.target.value; state.listPage = 1; viewList(); },
@@ -536,6 +569,7 @@ async function viewList() {
        out.apps.map((a) => h('option', { value: a, text: a, selected: a === state.listApp })));
     toolbar.append(h('span', { text: '프로그램' }), select);
   }
+  if (out.admin) toolbar.append(h('a', { class: 'link', href: '#/admin', text: '게시판 관리' }));
   toolbar.append(h('span', { class: 'total', text: '전체 ' + out.total + '건' }));
 
   if (!out.items.length) {
@@ -896,6 +930,157 @@ function renderPost(id, out) {
     tree);
   drawComments(out.comments);
   mount(post, comments);
+}
+
+
+// -----------------------------------------------------------------
+// 관리자 메뉴 — 게시판 추가·삭제 (= 목록 화면 '프로그램' 고르는 칸의 항목)
+// -----------------------------------------------------------------
+/** Code.gs 를 새로 배포하지 않아 서버가 관리자 메뉴 요청을 모를 때 알아보기 쉽게 바꿔 줍니다. */
+function explainOldServer(err) {
+  if (err.message !== '알 수 없는 요청입니다.') return err;
+  return new ApiError('게시판 서버(Code.gs)가 예전 버전이라 관리자 메뉴를 쓸 수 없습니다. ' +
+    'Code.gs 를 새로 붙여넣고 [배포 관리]에서 새 버전으로 배포해 주세요.', err.code);
+}
+
+/**
+ * 게시판 삭제 확인 창. 글이 있는 게시판이면 경고를 보여 주고 [계속 삭제] / [취소] 를 고르게 합니다.
+ * 고른 결과를 true(삭제) / false(취소) 로 돌려줍니다.
+ */
+function confirmBoardDelete(board) {
+  return new Promise((resolve) => {
+    const back = h('div', { class: 'modal-back' });
+    const done = (yes) => { back.remove(); document.removeEventListener('keydown', onKey); resolve(yes); };
+    const onKey = (e) => { if (e.key === 'Escape') done(false); };
+    const cancel = h('button', { class: 'btn ghost', type: 'button', onclick: () => done(false) }, '취소');
+    const ok = h('button', { class: 'btn danger-fill', type: 'button', onclick: () => done(true) },
+      board.posts ? '계속 삭제' : '삭제');
+    back.append(h('div', { class: 'modal-card', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'del-title' },
+      h('h2', { id: 'del-title', text: board.posts ? '게시글이 있는 게시판입니다' : '게시판을 지울까요?' }),
+      board.posts
+        ? h('div', { class: 'warn-box' },
+            '「', h('b', { text: board.name }), '」 게시판에 ', h('b', { text: '게시글 ' + board.posts + '개' }), '가 있습니다. ',
+            '게시판을 지워도 글은 지워지지 않고 「모든 프로그램」에서 계속 볼 수 있지만, 고르는 칸에서는 빠집니다.')
+        : h('p', { class: 'hint', text: '「' + board.name + '」 게시판을 고르는 칸에서 뺍니다.' }),
+      h('div', { class: 'actions' }, cancel, ok)));
+    back.addEventListener('mousedown', (e) => { if (e.target === back) done(false); });
+    document.addEventListener('keydown', onKey);
+    document.body.append(back);
+    cancel.focus();   // 엔터를 잘못 눌러도 지워지지 않게 [취소]에 먼저 둡니다
+  });
+}
+
+async function viewAdmin() {
+  const seq = ++renderSeq;
+  if (!state.admin) {
+    mount(setupNotice(), h('section', { class: 'card lock-card' },
+      backLink(),
+      h('div', { class: 'big-lock' }, icon('shield')),
+      h('h2', { text: '관리자 메뉴' }),
+      h('p', { class: 'hint', style: 'margin:0', text: '관리자로 로그인해야 들어올 수 있습니다.' }),
+      h('p', null, h('button', { class: 'btn primary', type: 'button', onclick: openAdminLogin }, '관리자 로그인'))));
+    return;
+  }
+
+  const body = h('div', null, loading());
+  mount(setupNotice(), h('section', { class: 'card' },
+    backLink(),
+    h('h2', { text: '관리자 메뉴' }),
+    h('p', { class: 'hint', style: 'margin:0', text: '관리자만 볼 수 있는 화면입니다.' }),
+    body));
+
+  let out;
+  try {
+    out = await api('boards');
+  } catch (err) {
+    if (seq !== renderSeq) return;
+    if (err.code === 'ADMIN') { confirmAdmin(false); viewAdmin(); return; }
+    body.replaceChildren(failBox(explainOldServer(err), viewAdmin));
+    return;
+  }
+  if (seq !== renderSeq) return;
+  drawBoards(body, out);
+}
+
+function drawBoards(body, data) {
+  const nameInput = h('input', { type: 'text', id: 'b-name', maxlength: MAX.app, autocomplete: 'off',
+                                 placeholder: '새 게시판 이름 (예: 네이트뉴스AI블로그)', 'aria-label': '새 게시판 이름' });
+  const err = h('div', { class: 'error', role: 'alert' });
+  const addBtn = h('button', { class: 'btn primary', type: 'submit' }, '추가');
+
+  /** 서버에 바꾼 내용을 보내고, 돌려받은 목록으로 다시 그립니다. 성공하면 true. */
+  async function change(action, name, button, doneText) {
+    err.textContent = '';
+    button.disabled = true;
+    try {
+      const out = await api(action, { name: name });
+      drawBoards(body, out);
+      toast(doneText);
+      return true;
+    } catch (ex) {
+      if (ex.code === 'ADMIN') { confirmAdmin(false); viewAdmin(); return false; }
+      button.disabled = false;
+      err.textContent = explainOldServer(ex).message;
+      return false;
+    }
+  }
+
+  const addForm = h('form', {
+    class: 'board-add',
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      if (!name) { err.textContent = '게시판 이름을 적어 주세요.'; nameInput.focus(); return; }
+      if (data.boards.some((b) => b.name === name)) { err.textContent = '이미 있는 게시판입니다: ' + name; nameInput.select(); return; }
+      if (await change('addBoard', name, addBtn, '「' + name + '」 게시판을 추가했습니다.')) {
+        const again = body.querySelector('#b-name');
+        if (again) again.focus();
+      }
+    },
+  }, nameInput, addBtn);
+
+  const boardRows = data.boards.length
+    ? data.boards.map((b) => {
+        const del = h('button', {
+          class: 'btn ghost small danger', type: 'button',
+          onclick: async () => {
+            if (!(await confirmBoardDelete(b))) return;
+            if (await change('deleteBoard', b.name, del, '「' + b.name + '」 게시판을 지웠습니다.') && state.listApp === b.name) {
+              state.listApp = '';
+              state.listPage = 1;
+            }
+          },
+        }, '삭제');
+        return h('div', { class: 'board-row' },
+          h('span', { class: 'name', text: b.name }), h('span', { class: 'n', text: '글 ' + b.posts + '개' }), del);
+      })
+    : h('div', { class: 'board-empty', text: '아직 게시판이 없습니다. 위 칸에 이름을 적고 [추가]를 눌러 주세요.' });
+
+  // 글은 있는데 게시판으로 등록되지 않은 프로그램 (예: 새 프로그램에 [메세지] 버튼을 붙인 경우)
+  const others = data.others.length
+    ? h('div', { class: 'admin-section' },
+        h('h3', { text: '게시판 목록에 없는 프로그램' }),
+        h('p', { class: 'hint', text: '이 프로그램에서 온 글이 있지만 고르는 칸에는 나오지 않습니다. [추가]를 누르면 게시판이 됩니다.' }),
+        h('div', { class: 'board-list' }, data.others.map((o) => {
+          const add = h('button', {
+            class: 'btn ghost small', type: 'button',
+            onclick: () => change('addBoard', o.name, add, '「' + o.name + '」 게시판을 추가했습니다.'),
+          }, '추가');
+          return h('div', { class: 'board-row' },
+            h('span', { class: 'name', text: o.name }), h('span', { class: 'n', text: '글 ' + o.posts + '개' }), add);
+        })))
+    : null;
+
+  body.replaceChildren();
+  append(body, [
+    h('div', { class: 'admin-section first' },
+      h('h3', { text: '게시판 관리' }),
+      h('p', { class: 'hint', text: '여기 있는 게시판이 목록 화면의 「프로그램」 고르는 칸에 추가한 순서대로 나옵니다. ' +
+        '프로그램의 [메세지] 버튼으로 쓴 글은 게시판 이름이 프로그램 이름과 똑같아야 그 게시판에서 골라 볼 수 있습니다.' }),
+      addForm, err,
+      h('div', { class: 'board-list' }, boardRows),
+      h('p', { class: 'note', text: '게시판을 지워도 그 게시판에 쓴 글은 지워지지 않습니다. 「모든 프로그램」을 고르면 계속 볼 수 있습니다.' })),
+    others]);   // others 가 없을 때(null) 화면에 글자가 찍히지 않게 append 로 붙입니다
 }
 
 
