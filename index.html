@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>게시판</title>
+<title>문의 게시판</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='12' width='52' height='40' rx='8' fill='%234263eb'/%3E%3Cpath d='M12 20l20 14 20-14' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -167,7 +167,12 @@
   .comments h3 .n { color: var(--accent); }
   .as-who { font-size: 13.5px; color: var(--faint); margin: 4px 0 12px; }
   .c-form textarea { min-height: 86px; }
-  .c-form .actions { margin-top: 8px; }
+  .c-form-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .c-form-bottom .actions { margin: 0 0 0 auto; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; }
+  .quick button { border: 1px solid var(--line); background: var(--card); color: var(--sub); border-radius: 999px;
+                  padding: 5px 13px; font-size: 14px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+  .quick button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
   .tree { margin-top: 18px; }
   .thread { margin-top: 14px; }
   .comment { padding: 12px 14px; border-radius: 12px; background: var(--wait-soft); }
@@ -221,7 +226,7 @@
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v10H8l-4 3z"/></svg>
       </span>
-      <span id="brand-title">게시판</span>
+      <span id="brand-title">문의 게시판</span>
     </a>
     <div class="who" id="who"></div>
   </div>
@@ -233,12 +238,14 @@
 'use strict';
 
 // =================================================================
-// 설정 — 여기 두 줄만 바꾸면 됩니다
+// 설정 — 여기만 바꾸면 됩니다
 // =================================================================
 // 구글 Apps Script 를 '웹 앱'으로 배포하고 받은 주소를 따옴표 안에 붙여넣으세요. (README.md 2단계)
 const API_URL = 'https://script.google.com/macros/s/AKfycbx7COJDFwHWlgFvIclLLwMv3JOy5WtmWiOaYjL0zRBfTK6sENW9kHzgZ6rTTecYxYZC/exec';
 // 위 막대와 브라우저 탭에 보이는 게시판 이름
-const BOARD_TITLE = '게시판';
+const BOARD_TITLE = '문의 게시판';
+// 댓글 칸 아래에 놓는 자주 쓰는 말. 누르면 댓글 칸에 들어갑니다. (더 넣으려면 따옴표로 묶어 쉼표로 이어 쓰세요)
+const QUICK_REPLIES = ['확인하겠습니다.', '확인했습니다.'];
 
 
 // =================================================================
@@ -783,10 +790,31 @@ function renderPost(id, out) {
         }
       },
     }, ta, err,
-      h('div', { class: 'actions' },
-        onCancel ? h('button', { class: 'btn ghost small', type: 'button', onclick: onCancel }, '취소') : null,
-        submit));
+      h('div', { class: 'c-form-bottom' },
+        h('div', { class: 'quick', 'aria-label': '자주 쓰는 말' },
+          QUICK_REPLIES.map((phrase) => h('button', {
+            type: 'button',
+            title: '누르면 댓글 칸에 들어갑니다',
+            onclick: () => { err.textContent = ''; insertPhrase(ta, phrase); },
+          }, phrase))),
+        h('div', { class: 'actions' },
+          onCancel ? h('button', { class: 'btn ghost small', type: 'button', onclick: onCancel }, '취소') : null,
+          submit)));
     return { form: form, focus: () => ta.focus() };
+  }
+
+  /** 자주 쓰는 말을 댓글 칸의 글자 커서 자리에 넣습니다. 앞에 글이 있으면 한 칸 띄웁니다. (바로 등록하지는 않습니다) */
+  function insertPhrase(ta, phrase) {
+    const value = ta.value;
+    const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : value.length;
+    const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : value.length;
+    const before = value.slice(0, start);
+    const after = value.slice(end);
+    const text = (before && !/\s$/.test(before) ? ' ' : '') + phrase;
+    ta.value = (before + text + after).slice(0, MAX.comment);
+    const pos = Math.min(before.length + text.length, ta.value.length);
+    ta.focus();
+    ta.setSelectionRange(pos, pos);
   }
 
   function buildTree(list) {
