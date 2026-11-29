@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>게시판</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='12' width='52' height='40' rx='8' fill='%234263eb'/%3E%3Cpath d='M12 20l20 14 20-14' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f3f4f8;
+    --card: #ffffff;
+    --ink: #1c2230;
+    --sub: #586174;
+    --faint: #8b93a4;
+    --line: #e2e5ec;
+    --field: #ffffff;
+    --accent: #4263eb;
+    --accent-hover: #3b5bdb;
+    --accent-soft: #edf2ff;
+    --admin: #c2410c;
+    --admin-soft: #fff1e6;
+    --ok: #2b8a3e;
+    --ok-soft: #e9f8ec;
+    --wait: #6b7280;
+    --wait-soft: #f0f1f4;
+    --danger: #d9342b;
+    --danger-soft: #fff1f0;
+    --shadow: 0 1px 2px rgba(17, 24, 39, .05), 0 6px 20px rgba(17, 24, 39, .06);
+    --radius: 14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161c; --card: #1d2029; --ink: #e8eaf0; --sub: #a9b0bf; --faint: #7d8597;
+      --line: #2e323e; --field: #171920; --accent: #6c8cff; --accent-hover: #819cff; --accent-soft: #232b45;
+      --admin: #ff9a5c; --admin-soft: #3a2619; --ok: #5fd07a; --ok-soft: #1d3324;
+      --wait: #a0a7b5; --wait-soft: #272a33; --danger: #ff6b63; --danger-soft: #3a1e1e;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  a { color: inherit; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+
+  /* 위 막대 */
+  .top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--card) 92%, transparent);
+         backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top-in { max-width: 860px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 18px; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; }
+  .brand-mark svg { width: 18px; height: 18px; }
+  .who { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--sub); }
+  .admin-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+                background: var(--admin-soft); color: var(--admin); font-weight: 600; }
+
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 80px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+          box-shadow: var(--shadow); padding: 24px; margin-bottom: 16px; }
+
+  /* 버튼 */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent;
+         border-radius: 10px; padding: 9px 16px; font-weight: 600; cursor: pointer; text-decoration: none;
+         transition: background .15s, border-color .15s, color .15s; white-space: nowrap; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn.ghost { background: transparent; border-color: var(--line); color: var(--ink); }
+  .btn.ghost:hover:not(:disabled) { background: var(--wait-soft); }
+  .btn.danger { color: var(--danger); }
+  .btn.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: transparent; }
+  .btn.small { padding: 5px 11px; font-size: 14px; border-radius: 8px; }
+  .btn.big { padding: 13px 22px; font-size: 17px; border-radius: 12px; }
+  .link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+
+  /* 첫 화면 안내 */
+  .hero { display: flex; align-items: center; gap: 24px; justify-content: space-between; flex-wrap: wrap; }
+  .hero h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.01em; }
+  .hero p { margin: 0; color: var(--sub); max-width: 520px; }
+
+  .notice { border-color: color-mix(in srgb, var(--admin) 40%, var(--line)); background: var(--admin-soft); }
+  .notice b { color: var(--admin); }
+  .notice code { background: var(--card); padding: 1px 6px; border-radius: 6px; font-size: 14px; }
+
+  /* 목록 */
+  .toolbar { display: flex; align-items: center; gap: 10px; margin: 4px 2px 10px; color: var(--sub); font-size: 14px; flex-wrap: wrap; }
+  .toolbar select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); }
+  .toolbar .total { margin-left: auto; }
+  .list { padding: 6px 0; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 14px 22px; text-decoration: none; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row:hover { background: var(--accent-soft); }
+  .row-main { min-width: 0; flex: 1; }
+  .row-title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .row-title .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-title .locked { color: var(--sub); font-weight: 500; }
+  .row-meta { font-size: 13.5px; color: var(--faint); margin-top: 2px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .row-meta .dot::before { content: "·"; margin-right: 6px; }
+  .row-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .count { font-size: 13.5px; color: var(--sub); display: inline-flex; align-items: center; gap: 4px; }
+  .lock { width: 15px; height: 15px; flex-shrink: 0; color: var(--faint); }
+  .empty { padding: 48px 20px; text-align: center; color: var(--sub); }
+
+  .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.wait { background: var(--wait-soft); color: var(--wait); }
+  .badge.admin { background: var(--admin-soft); color: var(--admin); }
+  .badge.writer { background: var(--accent-soft); color: var(--accent); }
+  .badge.app { background: var(--wait-soft); color: var(--sub); font-weight: 600; }
+
+  .pager { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }
+  .pager button { min-width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  .pager button[aria-current="page"] { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+  .pager button:disabled { opacity: .4; cursor: default; }
+
+  /* 입력 양식 */
+  .back { display: inline-flex; align-items: center; gap: 4px; color: var(--sub); text-decoration: none; font-size: 14.5px; margin-bottom: 12px; }
+  .back:hover { color: var(--ink); }
+  h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.01em; }
+  .hint { color: var(--sub); margin: 0 0 20px; font-size: 15px; }
+  .hint.box { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; color: var(--ink); }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 15px; }
+  .field .req { color: var(--danger); margin-left: 2px; }
+  .field .note { font-size: 13px; color: var(--faint); margin-top: 4px; display: flex; justify-content: space-between; gap: 8px; }
+  input[type=text], input[type=password], textarea {
+    width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--field);
+    transition: border-color .15s, box-shadow .15s; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .from-app { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 10px; background: var(--wait-soft); font-weight: 600; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+  .error { color: var(--danger); font-size: 14.5px; min-height: 0; }
+  .error:not(:empty) { margin: 4px 0 12px; padding: 10px 12px; background: var(--danger-soft); border-radius: 10px; }
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+  /* 비밀글 잠금 */
+  .lock-card { text-align: center; padding: 40px 24px; }
+  .lock-card .big-lock { width: 54px; height: 54px; border-radius: 16px; background: var(--accent-soft); color: var(--accent);
+                         display: grid; place-items: center; margin: 4px auto 14px; }
+  .lock-card .big-lock svg { width: 26px; height: 26px; }
+  .lock-card form { display: flex; gap: 8px; max-width: 360px; margin: 18px auto 10px; }
+  .lock-card .error { max-width: 360px; margin-left: auto; margin-right: auto; }
+  .lock-card .small { font-size: 14px; color: var(--sub); margin: 16px 0 0; }
+  .lock-card .back { display: flex; width: max-content; margin: -16px 0 8px; }
+
+  /* 글 보기 */
+  .post-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .post-top .back { margin: 0; }
+  .post-title { font-size: 24px; margin: 10px 0 8px; }
+  .post-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--faint); font-size: 14px;
+               padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .post-body { white-space: pre-wrap; padding-top: 18px; font-size: 16.5px; line-height: 1.75; min-height: 60px; }
+
+  /* 댓글 */
+  .comments h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .comments h3 .n { color: var(--accent); }
+  .as-who { font-size: 13.5px; color: var(--faint); margin: 4px 0 12px; }
+  .c-form textarea { min-height: 86px; }
+  .c-form .actions { margin-top: 8px; }
+  .tree { margin-top: 18px; }
+  .thread { margin-top: 14px; }
+  .comment { padding: 12px 14px; border-radius: 12px; background: var(--wait-soft); }
+  .comment.is-admin { background: var(--admin-soft); }
+  .comment.is-deleted { background: transparent; border: 1px dashed var(--line); }
+  .c-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+  .c-head b { font-weight: 700; }
+  .c-head .time { color: var(--faint); font-size: 13px; }
+  .c-body { white-space: pre-wrap; margin-top: 4px; }
+  .c-body.deleted { color: var(--faint); font-style: italic; }
+  .mention { color: var(--accent); font-weight: 600; margin-right: 4px; }
+  .c-actions { display: flex; gap: 12px; margin-top: 6px; font-size: 13.5px; }
+  .c-actions button { background: none; border: 0; padding: 0; color: var(--sub); cursor: pointer; font-weight: 600; }
+  .c-actions button:hover { color: var(--accent); }
+  .c-actions button.del:hover { color: var(--danger); }
+  .reply-slot:not(:empty) { margin-top: 10px; }
+  .kids { margin-left: 22px; padding-left: 14px; border-left: 2px solid var(--line); }
+  .kids.flat { margin-left: 0; padding-left: 0; border-left: 0; }
+
+  /* 불러오는 중 / 알림 */
+  .loading { display: flex; align-items: center; gap: 10px; justify-content: center; color: var(--sub); padding: 36px 0; }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .fail { text-align: center; padding: 28px 10px; color: var(--sub); }
+  .fail p { margin: 0 0 12px; }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); opacity: 0;
+           background: #1f2433; color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 15px;
+           transition: opacity .2s, transform .2s; pointer-events: none; z-index: 30; max-width: calc(100% - 40px); text-align: center; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .modal-back { position: fixed; inset: 0; background: rgba(15, 18, 28, .45); display: grid; place-items: center; z-index: 20; padding: 20px; }
+  .modal-card { background: var(--card); border-radius: 16px; padding: 26px; width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(0, 0, 0, .25); }
+  .modal-card h2 { font-size: 20px; }
+
+  @media (max-width: 600px) {
+    main { padding: 16px 12px 60px; }
+    .card { padding: 18px; }
+    .row { padding: 12px 16px; align-items: flex-start; }
+    .row-side { flex-direction: column; align-items: flex-end; gap: 4px; }
+    .two { grid-template-columns: 1fr; gap: 0; }
+    .hero .btn { width: 100%; }
+    .kids { margin-left: 10px; padding-left: 10px; }
+    .top-in { padding: 10px 14px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v10H8l-4 3z"/></svg>
+      </span>
+      <span id="brand-title">게시판</span>
+    </a>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+<main id="app"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+// =================================================================
+// 설정 — 여기 두 줄만 바꾸면 됩니다
+// =================================================================
+// 구글 Apps Script 를 '웹 앱'으로 배포하고 받은 주소를 따옴표 안에 붙여넣으세요. (README.md 2단계)
+const API_URL = 'https://script.google.com/macros/s/AKfycbx7COJDFwHWlgFvIclLLwMv3JOy5WtmWiOaYjL0zRBfTK6sENW9kHzgZ6rTTecYxYZC/exec';
+// 위 막대와 브라우저 탭에 보이는 게시판 이름
+const BOARD_TITLE = '게시판';
+
+
+// =================================================================
+// 상태 (브라우저를 닫으면 지워지는 sessionStorage 에 둡니다)
+// =================================================================
+const API_READY = /^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL) ||
+                  /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(API_URL);
+const MAX = { app: 50, name: 30, title: 100, content: 5000, comment: 2000 };
+const MAX_INDENT = 5;   // 답글은 끝없이 달 수 있지만, 들여쓰기는 이 단계까지만 합니다
+
+const store = {
+  get(key, fallback) {
+    try { const v = sessionStorage.getItem('board_' + key); return v === null ? fallback : JSON.parse(v); }
+    catch (e) { return fallback; }
+  },
+  set(key, value) {
+    try {
+      if (value === null || value === undefined) sessionStorage.removeItem('board_' + key);
+      else sessionStorage.setItem('board_' + key, JSON.stringify(value));
+    } catch (e) { /* 개인정보 보호 모드 등에서는 저장을 못 해도 그냥 씁니다 */ }
+  },
+};
+
+const state = {
+  admin: store.get('admin', null),             // {token, id}
+  postTokens: store.get('postTokens', {}),     // {글번호: 열쇠}
+  from: store.get('from', { app: '', name: '' }),
+  listPage: 1,
+  listApp: '',
+};
+
+// 프로그램의 [메세지] 버튼이 주소 뒤에 붙여 보내는 값: ?app=프로그램이름&name=아이디
+(function readQuery() {
+  const q = new URLSearchParams(location.search);
+  if (q.has('app') || q.has('name')) {
+    state.from = { app: (q.get('app') || '').trim().slice(0, MAX.app), name: (q.get('name') || '').trim().slice(0, MAX.name) };
+    store.set('from', state.from);
+  }
+})();
+
+function setAdmin(value) { state.admin = value; store.set('admin', value); }
+function setPostToken(id, token) {
+  if (token) state.postTokens[id] = token; else delete state.postTokens[id];
+  store.set('postTokens', state.postTokens);
+}
+
+
+// =================================================================
+// 서버와 주고받기
+// =================================================================
+class ApiError extends Error {
+  constructor(message, code) { super(message); this.code = code || ''; }
+}
+
+async function api(action, data) {
+  if (!API_READY) throw new ApiError('게시판 서버 주소가 아직 설정되지 않았습니다.', 'SETUP');
+  const body = Object.assign({ action: action }, data || {});
+  if (state.admin) body.adminToken = state.admin.token;
+  let res;
+  try {
+    // 머리말을 따로 달지 않아야(text/plain) 구글 서버가 다른 주소의 요청도 받아 줍니다.
+    res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' });
+  } catch (e) {
+    throw new ApiError('서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.', 'NETWORK');
+  }
+  let out;
+  try { out = await res.json(); }
+  catch (e) { throw new ApiError('서버 응답을 읽지 못했습니다. 잠시 뒤 다시 해 주세요.', 'BAD_RESPONSE'); }
+  if (!out || !out.ok) throw new ApiError((out && out.error) || '알 수 없는 오류가 났습니다.', out && out.code);
+  return out;
+}
+
+/** 관리자로 들어와 있는 줄 알았는데 서버가 아니라고 하면(6시간 지남) 로그아웃 처리합니다. */
+function confirmAdmin(stillAdmin) {
+  if (state.admin && !stillAdmin) {
+    setAdmin(null);
+    renderWho();
+    toast('관리자 로그인 시간이 지나 로그아웃되었습니다. 다시 로그인해 주세요.');
+  }
+}
+
+
+// =================================================================
+// 화면 만들기 도구 (글 내용은 전부 글자로만 넣어서, 누가 코드를 써 넣어도 실행되지 않습니다)
+// =================================================================
+function h(tag, attrs) {
+  const el = document.createElement(tag);
+  if (attrs) {
+    for (const key of Object.keys(attrs)) {
+      const v = attrs[key];
+      if (v === null || v === undefined || v === false) continue;
+      if (key === 'class') el.className = v;
+      else if (key === 'text') el.textContent = v;
+      else if (key.startsWith('on')) el.addEventListener(key.slice(2), v);
+      else if (key === 'value') el.value = v;
+      else el.setAttribute(key, v === true ? '' : v);
+    }
+  }
+  for (let i = 2; i < arguments.length; i++) append(el, arguments[i]);
+  return el;
+}
+function append(el, kid) {
+  if (kid === null || kid === undefined || kid === false) return;
+  if (Array.isArray(kid)) { kid.forEach((k) => append(el, k)); return; }
+  el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+}
+
+function icon(name, cls) {
+  const paths = {
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>',
+  };
+  const span = document.createElement('span');
+  span.className = cls || '';
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2" ' +
+                   'stroke-linecap="round" stroke-linejoin="round">' + paths[name] + '</svg>';
+  span.style.display = 'inline-flex';
+  return span;
+}
+
+const main = document.getElementById('app');
+function mount() {
+  main.replaceChildren();
+  for (const node of arguments) append(main, node);
+}
+
+function loading(text) {
+  return h('div', { class: 'loading' }, h('span', { class: 'spin' }), text || '불러오는 중…');
+}
+
+function failBox(err, retry) {
+  return h('div', { class: 'fail' },
+    h('p', { text: err.message }),
+    retry && err.code !== 'SETUP' ? h('button', { class: 'btn ghost small', onclick: retry }, '다시 시도') : null);
+}
+
+let toastTimer = 0;
+function toast(text) {
+  const el = document.getElementById('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function fmtTime(s) {
+  if (!s) return '';
+  const today = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+  return s.slice(0, 10) === ymd ? '오늘 ' + s.slice(11, 16) : s.slice(0, 16);
+}
+
+function backLink(text) {
+  return h('a', { class: 'back', href: '#/' }, icon('back', 'lock'), text || '목록으로');
+}
+
+function setupNotice() {
+  if (API_READY) return null;
+  return h('section', { class: 'card notice' },
+    h('b', { text: '아직 게시판 서버가 연결되지 않았습니다.' }),
+    h('div', null, 'index.html 위쪽의 ', h('code', { text: 'API_URL' }),
+      ' 에 구글 Apps Script 웹 앱 주소를 넣어 주세요. 방법은 README.md 에 있습니다.'));
+}
+
+
+// =================================================================
+// 위 막대 (관리자 로그인 / 로그아웃)
+// =================================================================
+function renderWho() {
+  const box = document.getElementById('who');
+  if (state.admin) {
+    box.replaceChildren(
+      h('span', { class: 'admin-pill' }, icon('shield', 'lock'), '관리자 ' + state.admin.id),
+      h('button', { class: 'btn ghost small', onclick: logout }, '로그아웃'));
+  } else {
+    box.replaceChildren(h('button', { class: 'btn ghost small', onclick: openAdminLogin }, '관리자 로그인'));
+  }
+}
+
+function logout() {
+  const token = state.admin && state.admin.token;
+  setAdmin(null);
+  if (token) api('adminLogout', { adminToken: token }).catch(() => {});
+  toast('로그아웃했습니다.');
+  route();
+}
+
+function openAdminLogin() {
+  const idInput = h('input', { type: 'text', id: 'admin-id', autocomplete: 'username', required: true });
+  const pwInput = h('input', { type: 'password', id: 'admin-pw', autocomplete: 'current-password', required: true });
+  const err = h('div', { class: 'error', role: 'alert' });
+  const submit = h('button', { class: 'btn primary', type: 'submit' }, '로그인');
+  const back = h('div', { class: 'modal-back' });
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+
+  const form = h('form', {
+    class: 'modal-card',
+    onsubmit: async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      submit.disabled = true;
+      submit.textContent = '확인하는 중…';
+      try {
+        const out = await api('adminLogin', { id: idInput.value.trim(), password: pwInput.value });
+        setAdmin({ token: out.adminToken, id: out.adminId });
+        close();
+        toast('관리자로 로그인했습니다. 모든 글을 볼 수 있습니다.');
+        route();
+      } catch (ex) {
+        err.textContent = ex.message;
+        submit.disabled = false;
+        submit.textContent = '로그인';
+        pwInput.select();
+      }
+    },
+  },
+    h('h2', { text: '관리자 로그인' }),
+    h('p', { class: 'hint', text: '프로그램에 로그인할 때 쓰는 관리자 계정으로 들어갑니다.' }),
+    h('div', { class: 'field' }, h('label', { for: 'admin-id', text: '아이디' }), idInput),
+    h('div', { class: 'field' }, h('label', { for: 'admin-pw', text: '비밀번호' }), pwInput),
+    err,
+    h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', onclick: close }, '취소'), submit));
+
+  back.append(form);
+  back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.append(back);
+  idInput.focus();
+}
+
+
+// =================================================================
+// 화면 고르기:  #/  목록   #/write  글쓰기   #/post/번호  글 보기
+// =================================================================
+let renderSeq = 0;   // 늦게 도착한 응답이 이미 바뀐 화면을 덮어쓰지 않게 하는 번호
+
+function route() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  renderWho();
+  if (parts[0] === 'write') return viewWrite();
+  if (parts[0] === 'post' && /^\d+$/.test(parts[1] || '')) return viewPost(Number(parts[1]));
+  return viewList();
+}
+window.addEventListener('hashchange', () => { window.scrollTo(0, 0); route(); });
+
+
+// -----------------------------------------------------------------
+// 목록
+// -----------------------------------------------------------------
+async function viewList() {
+  const seq = ++renderSeq;
+  const hero = h('section', { class: 'card hero' },
+    h('div', null,
+      h('h1', { text: state.admin ? '모든 글 보기' : '자유롭게 글을 남겨 주세요' }),
+      h('p', { text: state.admin
+        ? '관리자로 로그인되어 있어 비밀번호 없이 모든 글을 열고 댓글을 달 수 있습니다.'
+        : '여기 쓰는 글은 모두 비밀글입니다. 글을 쓸 때 넣은 비밀번호로만 다시 열 수 있고, 관리자만 모든 글을 읽을 수 있습니다.' })),
+    h('a', { class: 'btn primary big', href: '#/write' }, icon('pen', 'lock'), '글쓰기'));
+  const toolbar = h('div', { class: 'toolbar' });
+  const listCard = h('section', { class: 'card list', style: 'padding:0' }, loading());
+  const pager = h('nav', { class: 'pager', 'aria-label': '쪽 넘기기' });
+  mount(setupNotice(), hero, toolbar, listCard, pager);
+
+  let out;
+  try {
+    out = await api('list', { page: state.listPage, app: state.listApp });
+  } catch (err) {
+    if (seq !== renderSeq) return;
+    listCard.replaceChildren(failBox(err, viewList));
+    return;
+  }
+  if (seq !== renderSeq) return;
+  confirmAdmin(out.admin);
+  state.listPage = out.page;
+
+  // 프로그램별로 골라 보기 (글이 두 프로그램 이상에서 왔을 때만)
+  if (out.apps.length > 1 || state.listApp) {
+    const select = h('select', {
+      'aria-label': '프로그램으로 골라 보기',
+      onchange: (e) => { state.listApp = e.target.value; state.listPage = 1; viewList(); },
+    }, h('option', { value: '', text: '모든 프로그램' }),
+       out.apps.map((a) => h('option', { value: a, text: a, selected: a === state.listApp })));
+    toolbar.append(h('span', { text: '프로그램' }), select);
+  }
+  toolbar.append(h('span', { class: 'total', text: '전체 ' + out.total + '건' }));
+
+  if (!out.items.length) {
+    listCard.replaceChildren(h('div', { class: 'empty' },
+      state.listApp ? '이 프로그램에서 쓴 글이 없습니다.' : '아직 글이 없습니다. 첫 글을 남겨 주세요.'));
+    return;
+  }
+  listCard.replaceChildren(...out.items.map((item) => {
+    const title = out.admin
+      ? h('span', { class: 't', text: item.title })
+      : h('span', { class: 't locked', text: '비밀글입니다' });
+    return h('a', { class: 'row', href: '#/post/' + item.id },
+      h('div', { class: 'row-main' },
+        h('div', { class: 'row-title' }, icon('lock', 'lock'), title),
+        h('div', { class: 'row-meta' },
+          h('span', { text: '#' + item.id }),
+          item.app ? h('span', { class: 'dot', text: item.app }) : null,
+          h('span', { class: 'dot', text: item.name }),
+          h('span', { class: 'dot', text: fmtTime(item.created_at) }))),
+      h('div', { class: 'row-side' },
+        item.answered ? h('span', { class: 'badge ok', text: '답변완료' }) : h('span', { class: 'badge wait', text: '답변대기' }),
+        item.comments ? h('span', { class: 'count' }, icon('chat', 'lock'), String(item.comments)) : null));
+  }));
+
+  if (out.pages > 1) {
+    const go = (p) => { state.listPage = p; window.scrollTo(0, 0); viewList(); };
+    const from = Math.max(1, Math.min(out.page - 2, out.pages - 4));
+    const to = Math.min(out.pages, from + 4);
+    pager.append(h('button', { disabled: out.page <= 1, 'aria-label': '앞 쪽', onclick: () => go(out.page - 1) }, '‹'));
+    for (let p = from; p <= to; p++) {
+      pager.append(h('button', { 'aria-current': p === out.page ? 'page' : null, onclick: () => go(p) }, String(p)));
+    }
+    pager.append(h('button', { disabled: out.page >= out.pages, 'aria-label': '다음 쪽', onclick: () => go(out.page + 1) }, '›'));
+  }
+}
+
+
+// -----------------------------------------------------------------
+// 글쓰기
+// -----------------------------------------------------------------
+function field(label, input, opts) {
+  opts = opts || {};
+  return h('div', { class: 'field' },
+    h('label', { for: input.id }, label, opts.required ? h('span', { class: 'req', text: '*' }) : null),
+    input,
+    opts.note ? h('div', { class: 'note' }, opts.note) : null);
+}
+
+function counter(input, max) {
+  const el = h('span', { text: '0 / ' + max });
+  const update = () => { el.textContent = input.value.length + ' / ' + max; };
+  input.addEventListener('input', update);
+  update();
+  return el;
+}
+
+function viewWrite() {
+  ++renderSeq;
+  const fromApp = state.from.app;
+  const appInput = h('input', { type: 'text', id: 'w-app', maxlength: MAX.app, placeholder: '예: 위탁판매 발주 자동화' });
+  const nameInput = h('input', { type: 'text', id: 'w-name', maxlength: MAX.name, value: state.from.name, autocomplete: 'name', required: true });
+  const titleInput = h('input', { type: 'text', id: 'w-title', maxlength: MAX.title, required: true });
+  const contentInput = h('textarea', { id: 'w-content', maxlength: MAX.content, rows: 9, required: true });
+  const pwInput = h('input', { type: 'password', id: 'w-pw', autocomplete: 'new-password', required: true, minlength: 4 });
+  const pw2Input = h('input', { type: 'password', id: 'w-pw2', autocomplete: 'new-password', required: true });
+  const trap = h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off' });
+  const err = h('div', { class: 'error', role: 'alert' });
+  const submit = h('button', { class: 'btn primary', type: 'submit' }, '등록하기');
+
+  const form = h('form', {
+    novalidate: true,
+    onsubmit: async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      const name = nameInput.value.trim();
+      const title = titleInput.value.trim();
+      const content = contentInput.value.trim();
+      const problem =
+        !name ? ['이름을 적어 주세요.', nameInput] :
+        !title ? ['제목을 적어 주세요.', titleInput] :
+        !content ? ['내용을 적어 주세요.', contentInput] :
+        pwInput.value.length < 4 ? ['비밀번호는 4자 이상 넣어 주세요.', pwInput] :
+        pwInput.value !== pw2Input.value ? ['비밀번호 확인이 서로 다릅니다.', pw2Input] : null;
+      if (problem) { err.textContent = problem[0]; problem[1].focus(); return; }
+
+      submit.disabled = true;
+      submit.textContent = '등록하는 중…';
+      try {
+        const out = await api('create', {
+          app: fromApp || appInput.value.trim(), name: name, title: title, content: content,
+          password: pwInput.value, website: trap.value,
+        });
+        toast('글을 등록했습니다.');
+        if (!out.id) { location.hash = '#/'; return; }
+        setPostToken(out.id, out.postToken);
+        location.hash = '#/post/' + out.id;
+      } catch (ex) {
+        err.textContent = ex.message;
+        submit.disabled = false;
+        submit.textContent = '등록하기';
+      }
+    },
+  },
+    fromApp
+      ? h('div', { class: 'field' }, h('label', { text: '보내는 프로그램' }), h('div', { class: 'from-app', text: fromApp }))
+      : field('프로그램 이름', appInput, { note: '어느 프로그램에 대한 글인지 적어 주시면 찾기 쉽습니다. (선택)' }),
+    field('이름', nameInput, { required: true }),
+    field('제목', titleInput, { required: true }),
+    field('내용', contentInput, { required: true, note: [h('span', { text: '줄바꿈은 그대로 보입니다.' }), counter(contentInput, MAX.content)] }),
+    h('div', { class: 'two' },
+      field('비밀번호', pwInput, { required: true, note: '4자 이상' }),
+      field('비밀번호 확인', pw2Input, { required: true })),
+    h('div', { class: 'hp', 'aria-hidden': 'true' }, trap),
+    err,
+    h('div', { class: 'actions' }, h('a', { class: 'btn ghost', href: '#/' }, '취소'), submit));
+
+  mount(setupNotice(), h('section', { class: 'card' },
+    backLink(),
+    h('h2', { text: '글쓰기' }),
+    h('p', { class: 'hint box' },
+      h('b', { text: '비밀글로 저장됩니다. ' }),
+      '나중에 이 글과 답글을 보려면 지금 넣는 비밀번호가 꼭 필요합니다. ',
+      '비밀번호는 관리자도 알 수 없어서 찾아 드릴 수 없으니 잘 기억해 주세요.'),
+    form));
+  (state.from.name ? titleInput : nameInput).focus();
+}
+
+
+// -----------------------------------------------------------------
+// 글 보기
+// -----------------------------------------------------------------
+async function viewPost(id) {
+  const seq = ++renderSeq;
+  const token = state.postTokens[id];
+  if (!state.admin && !token) { mount(setupNotice(), lockCard(id)); return; }
+
+  mount(h('section', { class: 'card' }, loading()));
+  let out;
+  try {
+    out = await api('get', { id: id, postToken: token || '' });
+  } catch (err) {
+    if (seq !== renderSeq) return;
+    if (err.code === 'AUTH') {
+      setPostToken(id, null);
+      confirmAdmin(false);
+      mount(lockCard(id));
+      return;
+    }
+    mount(setupNotice(), h('section', { class: 'card' }, backLink(), failBox(err, () => viewPost(id))));
+    return;
+  }
+  if (seq !== renderSeq) return;
+  confirmAdmin(out.as === 'admin');
+  renderPost(id, out);
+}
+
+function lockCard(id) {
+  const pwInput = h('input', { type: 'password', id: 'open-pw', placeholder: '비밀번호', autocomplete: 'current-password', 'aria-label': '비밀번호' });
+  const err = h('div', { class: 'error', role: 'alert' });
+  const submit = h('button', { class: 'btn primary', type: 'submit' }, '열기');
+  const form = h('form', {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      if (!pwInput.value) { err.textContent = '비밀번호를 넣어 주세요.'; pwInput.focus(); return; }
+      submit.disabled = true;
+      submit.textContent = '확인 중…';
+      const seq = ++renderSeq;
+      try {
+        const out = await api('open', { id: id, password: pwInput.value });
+        if (seq !== renderSeq) return;
+        setPostToken(id, out.postToken);
+        renderPost(id, out);
+      } catch (ex) {
+        if (seq !== renderSeq) return;
+        err.textContent = ex.message;
+        submit.disabled = false;
+        submit.textContent = '열기';
+        pwInput.select();
+      }
+    },
+  }, pwInput, submit);
+  const card = h('section', { class: 'card lock-card' },
+    backLink(),
+    h('div', { class: 'big-lock' }, icon('lock')),
+    h('h2', { text: '비밀글입니다' }),
+    h('p', { class: 'hint', style: 'margin:0', text: '글을 쓸 때 넣은 비밀번호를 입력하면 글과 답글을 볼 수 있습니다.' }),
+    form, err,
+    h('p', { class: 'small' }, '관리자이신가요? ', h('button', { class: 'link', type: 'button', onclick: openAdminLogin }, '관리자 로그인')));
+  setTimeout(() => pwInput.focus(), 0);
+  return card;
+}
+
+function renderPost(id, out) {
+  const p = out.post;
+  const isAdmin = out.as === 'admin';
+  const tokenData = () => ({ postToken: state.postTokens[id] || '' });
+
+  const delBtn = h('button', {
+    class: 'btn ghost small danger',
+    onclick: async () => {
+      if (!confirm('이 글과 달린 댓글을 모두 지울까요? 지운 글은 되살릴 수 없습니다.')) return;
+      delBtn.disabled = true;
+      try {
+        await api('deletePost', Object.assign({ id: id }, tokenData()));
+        setPostToken(id, null);
+        toast('글을 지웠습니다.');
+        location.hash = '#/';
+      } catch (ex) {
+        delBtn.disabled = false;
+        alert(ex.message);
+      }
+    },
+  }, '글 지우기');
+
+  const post = h('article', { class: 'card' },
+    h('div', { class: 'post-top' }, backLink(), delBtn),
+    h('h1', { class: 'post-title', text: p.title }),
+    h('div', { class: 'post-meta' },
+      h('span', { text: '#' + p.id }),
+      p.app ? h('span', { class: 'badge app', text: p.app }) : null,
+      h('span', { text: p.name }),
+      h('span', { text: fmtTime(p.created_at) })),
+    h('div', { class: 'post-body', text: p.content }));
+
+  // ---- 댓글 ----
+  const countEl = h('span', { class: 'n' });
+  const tree = h('div', { class: 'tree' });
+  let openReply = null;   // 한 번에 답글 칸 하나만 엽니다
+
+  function commentForm(parentId, onDone, onCancel) {
+    const ta = h('textarea', { maxlength: MAX.comment, placeholder: parentId ? '답글을 적어 주세요' : '댓글을 적어 주세요', 'aria-label': parentId ? '답글' : '댓글' });
+    const err = h('div', { class: 'error', role: 'alert' });
+    const submit = h('button', { class: 'btn primary small', type: 'submit' }, parentId ? '답글 등록' : '댓글 등록');
+    const form = h('form', {
+      class: 'c-form',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        err.textContent = '';
+        if (!ta.value.trim()) { err.textContent = '내용을 적어 주세요.'; ta.focus(); return; }
+        submit.disabled = true;
+        try {
+          const res = await api('comment', Object.assign({ postId: id, parentId: parentId || 0, content: ta.value }, tokenData()));
+          ta.value = '';
+          drawComments(res.comments);
+          if (onDone) onDone();
+        } catch (ex) {
+          if (ex.code === 'AUTH') { setPostToken(id, null); confirmAdmin(false); mount(lockCard(id)); return; }
+          err.textContent = ex.message;
+        } finally {
+          submit.disabled = false;
+        }
+      },
+    }, ta, err,
+      h('div', { class: 'actions' },
+        onCancel ? h('button', { class: 'btn ghost small', type: 'button', onclick: onCancel }, '취소') : null,
+        submit));
+    return { form: form, focus: () => ta.focus() };
+  }
+
+  function buildTree(list) {
+    const byId = new Map();
+    list.forEach((c) => byId.set(c.id, Object.assign({ kids: [] }, c)));
+    const roots = [];
+    byId.forEach((c) => {
+      const parent = c.parent && byId.get(c.parent);
+      (parent ? parent.kids : roots).push(c);
+    });
+    // 지운 댓글은 그 아래 답글이 남아 있을 때만 '삭제된 댓글' 자리로 보여 줍니다.
+    const prune = (nodes) => nodes.filter((c) => {
+      c.kids = prune(c.kids);
+      return !(c.deleted && !c.kids.length);
+    });
+    return prune(roots);
+  }
+
+  function renderThread(c, depth, parentName) {
+    const slot = h('div', { class: 'reply-slot' });
+    const actions = h('div', { class: 'c-actions' });
+    if (!c.deleted) {
+      actions.append(h('button', {
+        type: 'button',
+        onclick: () => {
+          if (openReply) openReply.remove();
+          const f = commentForm(c.id, null, () => { slot.replaceChildren(); openReply = null; });
+          slot.replaceChildren(f.form);
+          openReply = f.form;
+          f.focus();
+        },
+      }, '답글'));
+    }
+    if (c.canDelete) {
+      actions.append(h('button', {
+        type: 'button', class: 'del',
+        onclick: async () => {
+          if (!confirm('이 댓글을 지울까요?')) return;
+          try {
+            const res = await api('deleteComment', Object.assign({ postId: id, commentId: c.id }, tokenData()));
+            drawComments(res.comments);
+          } catch (ex) { alert(ex.message); }
+        },
+      }, '삭제'));
+    }
+    const box = h('div', { class: 'comment' + (c.author === 'admin' ? ' is-admin' : '') + (c.deleted ? ' is-deleted' : '') },
+      c.deleted ? null : h('div', { class: 'c-head' },
+        h('span', { class: 'badge ' + (c.author === 'admin' ? 'admin' : 'writer'), text: c.author === 'admin' ? '관리자' : '글쓴이' }),
+        c.author === 'admin' ? null : h('b', { text: c.name }),
+        h('span', { class: 'time', text: fmtTime(c.created_at) })),
+      c.deleted
+        ? h('div', { class: 'c-body deleted', text: '삭제된 댓글입니다.' })
+        : h('div', { class: 'c-body' },
+            depth > MAX_INDENT && parentName ? h('span', { class: 'mention', text: '@' + parentName }) : null,
+            c.content),
+      actions.childNodes.length ? actions : null,
+      slot);
+    const kids = c.kids.length
+      ? h('div', { class: 'kids' + (depth >= MAX_INDENT ? ' flat' : '') },
+          c.kids.map((k) => renderThread(k, depth + 1, c.deleted ? '' : c.name)))
+      : null;
+    return h('div', { class: 'thread' }, box, kids);
+  }
+
+  function drawComments(list) {
+    openReply = null;
+    countEl.textContent = String(list.filter((c) => !c.deleted).length);
+    const roots = buildTree(list);
+    tree.replaceChildren(...(roots.length
+      ? roots.map((c) => renderThread(c, 1, ''))
+      : [h('p', { class: 'hint', style: 'margin:0', text: isAdmin ? '아직 댓글이 없습니다. 답변을 남겨 주세요.' : '아직 댓글이 없습니다.' })]));
+  }
+
+  const top = commentForm(0);
+  const comments = h('section', { class: 'card comments' },
+    h('h3', null, '댓글 ', countEl),
+    h('div', { class: 'as-who', text: isAdmin ? '관리자(' + (out.adminId || (state.admin && state.admin.id) || '') + ')로 댓글을 씁니다.' : '글쓴이(' + p.name + ')로 댓글을 씁니다.' }),
+    top.form,
+    tree);
+  drawComments(out.comments);
+  mount(post, comments);
+}
+
+
+// =================================================================
+document.title = BOARD_TITLE;
+document.getElementById('brand-title').textContent = BOARD_TITLE;
+route();
+</script>
+</body>
+</html>
